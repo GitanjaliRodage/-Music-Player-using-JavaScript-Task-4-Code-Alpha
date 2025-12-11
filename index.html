@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Music Player — JS</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#7c3aed;--muted:#94a3b8;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{margin:0;background:linear-gradient(180deg,#071129 0%,#071b2b 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;color:#e6eef8}
+    .player{width:920px;max-width:100%;display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:center}
+
+    /* left: artwork & controls */
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+    .art{width:100%;height:360px;border-radius:10px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.03)}
+    .meta{margin-top:12px;display:flex;align-items:center;justify-content:space-between}
+    .track-info{max-width:70%}
+    .title{font-size:18px;font-weight:700;margin:0}
+    .artist{color:var(--muted);margin-top:6px;font-size:13px}
+
+    .controls{display:flex;align-items:center;gap:12px;margin-top:16px}
+    .big-btn{background:var(--glass);border:0;padding:12px;border-radius:10px;cursor:pointer}
+    .big-btn svg{width:20px;height:20px;display:block;fill:#e6eef8}
+    .play{background:linear-gradient(90deg,var(--accent),#5b21b6);padding:14px;border-radius:12px}
+
+    /* right: playlist + progress */
+    .right{display:flex;flex-direction:column;gap:14px}
+    .progress-wrap{background:rgba(255,255,255,0.02);padding:14px;border-radius:12px}
+    .time-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px}
+    .progress{appearance:none;width:100%;height:8px;background:rgba(255,255,255,0.03);border-radius:999px;outline:none}
+    .progress::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.6)}
+
+    .row{display:flex;gap:12px;align-items:center}
+    .volume{width:140px}
+    .playlist{background:rgba(255,255,255,0.02);padding:10px;border-radius:12px;max-height:300px;overflow:auto}
+    .track{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+    .track:hover{background:rgba(255,255,255,0.01)}
+    .track.active{background:linear-gradient(90deg,rgba(124,58,237,0.12),rgba(91,33,182,0.06))}
+    .thumb{width:48px;height:48px;border-radius:8px;background-size:cover;background-position:center;flex-shrink:0}
+    .track-meta{font-size:14px}
+    .track-title{font-weight:600}
+    .track-artist{color:var(--muted);font-size:13px;margin-top:4px}
+
+    .footer-controls{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+    .toggle{display:inline-flex;align-items:center;gap:6px;padding:8px;border-radius:999px;background:rgba(255,255,255,0.02)}
+
+    @media (max-width:880px){.player{grid-template-columns:1fr;}.art{height:260px}}
+  </style>
+</head>
+<body>
+  <div class="player">
+    <div class="card">
+      <div id="art" class="art" style="background-image: url('https://images.unsplash.com/photo-1511379938547-c1f69419868d?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=8a6a0fb1ca0eb9d9a7b1b55f1b9b0d2f')"></div>
+
+      <div class="meta">
+        <div class="track-info">
+          <h3 id="title" class="title">Title</h3>
+          <div id="artist" class="artist">Artist</div>
+        </div>
+        <div style="text-align:right;color:var(--muted);font-size:13px">Now playing</div>
+      </div>
+
+      <div class="controls">
+        <button id="prev" class="big-btn" title="Previous">
+          <svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6h-2v12h2z"/></svg>
+        </button>
+
+        <button id="play" class="big-btn play" title="Play / Pause">
+          <svg id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+
+        <button id="next" class="big-btn" title="Next">
+          <svg viewBox="0 0 24 24"><path d="M16 6v12l-9-6zM6 6h2v12H6z"/></svg>
+        </button>
+
+        <div style="flex:1"></div>
+
+        <div style="text-align:right">
+          <div style="font-size:12px;color:var(--muted)">Volume</div>
+          <input id="volume" class="volume" type="range" min="0" max="1" step="0.01" value="0.8">
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="progress-wrap card">
+        <input id="progress" class="progress" type="range" min="0" max="100" value="0">
+        <div class="time-row">
+          <div id="current" class="time">0:00</div>
+          <div id="duration" class="time">0:00</div>
+        </div>
+
+        <div class="row" style="margin-top:12px;justify-content:space-between">
+          <div class="row">
+            <button id="repeat" class="toggle" title="Repeat">🔁</button>
+            <button id="shuffle" class="toggle" title="Shuffle">🔀</button>
+            <label class="toggle" title="Autoplay"><input id="autoplay" type="checkbox" style="margin-right:6px">Autoplay</label>
+          </div>
+          <div class="footer-controls">
+            <button id="download" class="toggle" title="Download current track">⬇️ Download</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="playlist card" id="playlist">
+        <!-- list populated from JS -->
+      </div>
+    </div>
+  </div>
+
+  <audio id="audio"></audio>
+
+  <script>
+    // Playlist - replace URLs or add your own files
+    const tracks = [
+      {
+        title: 'SoundHelix Song 1',
+        artist: 'SoundHelix',
+        src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+        cover: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?q=80&w=800&auto=format&fit=crop'
+      },
+      {
+        title: 'SoundHelix Song 2',
+        artist: 'SoundHelix',
+        src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+        cover: 'https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?q=80&w=800&auto=format&fit=crop'
+      },
+      {
+        title: 'SoundHelix Song 3',
+        artist: 'SoundHelix',
+        src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+        cover: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=800&auto=format&fit=crop'
+      }
+    ];
+
+    // Elements
+    const audio = document.getElementById('audio');
+    const playBtn = document.getElementById('play');
+    const playIcon = document.getElementById('play-icon');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    const titleEl = document.getElementById('title');
+    const artistEl = document.getElementById('artist');
+    const artEl = document.getElementById('art');
+    const progress = document.getElementById('progress');
+    const currentEl = document.getElementById('current');
+    const durationEl = document.getElementById('duration');
+    const volumeEl = document.getElementById('volume');
+    const playlistEl = document.getElementById('playlist');
+    const repeatBtn = document.getElementById('repeat');
+    const shuffleBtn = document.getElementById('shuffle');
+    const autoplayCheckbox = document.getElementById('autoplay');
+    const downloadBtn = document.getElementById('download');
+
+    let idx = 0;
+    let isPlaying = false;
+    let isShuffle = false;
+    let repeatMode = false; // false or true (repeat single)
+
+    function loadTrack(i){
+      const t = tracks[i];
+      audio.src = t.src;
+      titleEl.textContent = t.title;
+      artistEl.textContent = t.artist;
+      artEl.style.backgroundImage = `url('${t.cover}')`;
+
+      // highlight playlist
+      Array.from(document.querySelectorAll('.track')).forEach((el, j)=>{
+        el.classList.toggle('active', j===i);
+      });
+
+      // set download link
+      downloadBtn.onclick = ()=>{ window.open(t.src, '_blank'); };
+    }
+
+    function play(){ audio.play(); isPlaying=true; playIcon.innerHTML = `<path d=\"M6 19h4V5H6v14zm8-14v14h4V5h-4z\"/>`; playBtn.title='Pause'; }
+    function pause(){ audio.pause(); isPlaying=false; playIcon.innerHTML = `<path d=\"M8 5v14l11-7z\"/>`; playBtn.title='Play'; }
+
+    playBtn.addEventListener('click', ()=>{
+      if(isPlaying){ pause(); } else { play(); }
+    });
+
+    prevBtn.addEventListener('click', ()=>{
+      if(audio.currentTime>3){ audio.currentTime = 0; } else { idx = (idx-1+tracks.length)%tracks.length; loadTrack(idx); play(); }
+    });
+
+    nextBtn.addEventListener('click', ()=>{ nextTrack(); });
+
+    function nextTrack(){
+      if(isShuffle){ idx = Math.floor(Math.random()*tracks.length); }
+      else { idx = (idx+1)%tracks.length; }
+      loadTrack(idx);
+      if(isPlaying || autoplayCheckbox.checked) play();
+    }
+
+    // progress updates
+    audio.addEventListener('timeupdate', ()=>{
+      if(audio.duration){
+        const pct = (audio.currentTime/audio.duration)*100;
+        progress.value = pct; 
+        currentEl.textContent = formatTime(audio.currentTime);
+      }
+    });
+
+    audio.addEventListener('loadedmetadata', ()=>{ durationEl.textContent = formatTime(audio.duration); });
+
+    progress.addEventListener('input', (e)=>{
+      if(audio.duration){ audio.currentTime = (e.target.value/100)*audio.duration; }
+    });
+
+    function formatTime(sec){
+      if(!sec || isNaN(sec)) return '0:00';
+      const m = Math.floor(sec/60); const s = Math.floor(sec%60).toString().padStart(2,'0'); return `${m}:${s}`;
+    }
+
+    volumeEl.addEventListener('input', (e)=>{ audio.volume = e.target.value; });
+
+    // repeat / shuffle
+    shuffleBtn.addEventListener('click', ()=>{ isShuffle = !isShuffle; shuffleBtn.style.opacity = isShuffle?1:0.7; });
+    repeatBtn.addEventListener('click', ()=>{ repeatMode = !repeatMode; repeatBtn.style.opacity = repeatMode?1:0.7; });
+
+    audio.addEventListener('ended', ()=>{
+      if(repeatMode){ audio.currentTime = 0; play(); }
+      else { nextTrack(); }
+    });
+
+    // build playlist UI
+    function buildPlaylist(){
+      tracks.forEach((t, i)=>{
+        const div = document.createElement('div'); div.className='track'; div.dataset.index=i;
+        div.innerHTML = `
+          <div class='thumb' style="background-image:url('${t.cover}')"></div>
+          <div class='track-meta'>
+            <div class='track-title'>${t.title}</div>
+            <div class='track-artist'>${t.artist}</div>
+          </div>
+        `;
+        div.addEventListener('click', ()=>{ idx = i; loadTrack(idx); play(); });
+        playlistEl.appendChild(div);
+      });
+    }
+
+    // initialize
+    buildPlaylist(); loadTrack(idx); audio.volume = volumeEl.value;
+
+    // keyboard shortcuts: space toggle play/pause, left/right skip
+    window.addEventListener('keydown', (e)=>{
+      if(e.code==='Space'){ e.preventDefault(); playBtn.click(); }
+      if(e.code==='ArrowRight'){ nextBtn.click(); }
+      if(e.code==='ArrowLeft'){ prevBtn.click(); }
+    });
+
+    // helper: show hover preview of progress (optional enhancement)
+
+    // autoplay on load if desired
+    if(autoplayCheckbox.checked){ play(); }
+
+    // expose for debugging
+    window.__player = {audio, tracks};
+  </script>
+</body>
+</html>
